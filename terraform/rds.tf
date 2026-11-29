@@ -32,7 +32,7 @@ resource "aws_db_instance" "application_database" {
   auto_minor_version_upgrade = true
   deletion_protection        = var.database_deletion_protection
   skip_final_snapshot        = var.database_skip_final_snapshot
-  final_snapshot_identifier  = var.database_skip_final_snapshot ? null : "${var.project_name}-${var.environment}-database-final-snapshot"
+  final_snapshot_identifier  = var.database_skip_final_snapshot ? null : "final-${var.project_name}-${var.environment}-database-snapshot"
 
   tags = {
     Name = "${var.project_name}-${var.environment}-database"
