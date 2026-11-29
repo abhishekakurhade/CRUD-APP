@@ -41,9 +41,11 @@ resource "aws_subnet" "frontend_public_subnet" {
   map_public_ip_on_launch = true
 
   tags = {
-    Name = "${var.project_name}-${var.environment}-frontend-public-subnet-${data.aws_availability_zones.available.names[count.index]}"
-    Tier = "frontend"
-  }
+  Name = "${var.project_name}-${var.environment}-frontend-public-subnet-${data.aws_availability_zones.available.names[count.index]}"
+  Tier = "frontend"
+  "kubernetes.io/cluster/${var.eks_cluster_name}" = "shared"
+  "kubernetes.io/role/elb"                         = "1"
+}
 }
 
 resource "aws_subnet" "backend_private_subnet" {
@@ -54,9 +56,11 @@ resource "aws_subnet" "backend_private_subnet" {
   availability_zone = data.aws_availability_zones.available.names[count.index]
 
   tags = {
-    Name = "${var.project_name}-${var.environment}-backend-private-subnet-${data.aws_availability_zones.available.names[count.index]}"
-    Tier = "backend"
-  }
+  Name = "${var.project_name}-${var.environment}-backend-private-subnet-${data.aws_availability_zones.available.names[count.index]}"
+  Tier = "backend"
+  "kubernetes.io/cluster/${var.eks_cluster_name}" = "shared"
+  "kubernetes.io/role/internal-elb"                = "1"
+}
 }
 
 resource "aws_subnet" "database_private_subnet" {
