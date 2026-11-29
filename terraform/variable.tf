@@ -88,7 +88,7 @@ variable "database_instance_class" {
 variable "database_name" {
   description = "Name of the initial database to create"
   type        = string
-  default     = "student-database"
+  default     = "studentDatabase"
 }
 
 variable "database_master_username" {
