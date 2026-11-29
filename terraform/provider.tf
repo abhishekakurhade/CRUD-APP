@@ -9,7 +9,7 @@ terraform {
   }
 
   backend "s3" {
-    bucket       = "myapp-dev-terraform-state-bucket" # must match bootstrap bucket name
+    bucket       = "myapp-dev-terraform-state-buckets" # must match bootstrap bucket name
     key          = "vpc/terraform.tfstate"
     region       = "ap-south-1"
     encrypt      = true
