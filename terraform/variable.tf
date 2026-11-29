@@ -106,7 +106,7 @@ variable "database_allocated_storage" {
 variable "database_max_allocated_storage" {
   description = "Maximum storage in GB for autoscaling"
   type        = number
-  default     = 100
+  default     = 0
 }
 
 variable "database_multi_az" {
@@ -118,7 +118,7 @@ variable "database_multi_az" {
 variable "database_backup_retention_days" {
   description = "Number of days to keep automated backups"
   type        = number
-  default     = 7
+  default     = 0
 }
 
 variable "database_deletion_protection" {
