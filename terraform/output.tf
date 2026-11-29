@@ -102,3 +102,46 @@ output "database_master_user_secret_arn" {
   description = "ARN of the Secrets Manager secret holding the master password"
   value       = aws_db_instance.application_database.master_user_secret[0].secret_arn
 }
+
+############################################
+# EKS
+############################################
+output "eks_cluster_name" {
+  description = "Name of the EKS cluster"
+  value       = aws_eks_cluster.eks_cluster.name
+}
+
+output "eks_cluster_arn" {
+  description = "ARN of the EKS cluster"
+  value       = aws_eks_cluster.eks_cluster.arn
+}
+
+output "eks_cluster_endpoint" {
+  description = "Kubernetes API server endpoint"
+  value       = aws_eks_cluster.eks_cluster.endpoint
+}
+
+output "eks_cluster_version" {
+  description = "Kubernetes version of the cluster"
+  value       = aws_eks_cluster.eks_cluster.version
+}
+
+output "eks_cluster_security_group_id" {
+  description = "Security group created by EKS for the cluster"
+  value       = aws_eks_cluster.eks_cluster.vpc_config[0].cluster_security_group_id
+}
+
+output "eks_node_group_name" {
+  description = "Name of the EKS node group"
+  value       = aws_eks_node_group.eks_node_group.node_group_name
+}
+
+output "eks_node_role_arn" {
+  description = "IAM role ARN used by worker nodes"
+  value       = aws_iam_role.eks_node_role.arn
+}
+
+output "eks_kubeconfig_command" {
+  description = "Command to configure kubectl for this cluster"
+  value       = "aws eks update-kubeconfig --region ${var.aws_region} --name ${aws_eks_cluster.eks_cluster.name}"
+}
