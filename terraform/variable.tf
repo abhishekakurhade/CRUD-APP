@@ -132,3 +132,78 @@ variable "database_skip_final_snapshot" {
   type        = bool
   default     = true
 }
+
+############################################
+# EKS Cluster
+############################################
+variable "eks_cluster_name" {
+  description = "Name of the EKS cluster"
+  type        = string
+  default     = "my-cluster"
+}
+
+variable "eks_kubernetes_version" {
+  description = "Kubernetes version (null = latest version supported by EKS)"
+  type        = string
+  default     = null
+}
+
+variable "eks_endpoint_public_access" {
+  description = "Allow the Kubernetes API endpoint to be reached from the internet"
+  type        = bool
+  default     = true
+}
+
+variable "eks_public_access_cidrs" {
+  description = "CIDR blocks allowed to reach the public API endpoint (restrict to your IP in production)"
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
+variable "eks_node_group_name" {
+  description = "Name of the EKS managed node group"
+  type        = string
+  default     = "cluster-nodegroup"
+}
+
+variable "eks_node_instance_types" {
+  description = "Instance types for worker nodes"
+  type        = list(string)
+  default     = ["c7i-flex.large"]
+}
+
+variable "eks_node_ami_type" {
+  description = "AMI type for worker nodes"
+  type        = string
+  default     = "AL2023_x86_64_STANDARD"
+}
+
+variable "eks_node_capacity_type" {
+  description = "ON_DEMAND or SPOT"
+  type        = string
+  default     = "ON_DEMAND"
+}
+
+variable "eks_node_desired_size" {
+  description = "Desired number of worker nodes"
+  type        = number
+  default     = 2
+}
+
+variable "eks_node_min_size" {
+  description = "Minimum number of worker nodes"
+  type        = number
+  default     = 1
+}
+
+variable "eks_node_max_size" {
+  description = "Maximum number of worker nodes"
+  type        = number
+  default     = 3
+}
+
+variable "eks_node_disk_size" {
+  description = "Root disk size (GB) of each worker node"
+  type        = number
+  default     = 20
+}
