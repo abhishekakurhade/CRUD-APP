@@ -46,7 +46,7 @@ resource "aws_eks_cluster" "eks_cluster" {
   # (eks_admin_principal_arns: your IAM user + your manually created Jenkins role)
   access_config {
     authentication_mode                         = "API_AND_CONFIG_MAP"
-    bootstrap_cluster_creator_admin_permissions = false
+    bootstrap_cluster_creator_admin_permissions = true
   }
 
   tags = {
