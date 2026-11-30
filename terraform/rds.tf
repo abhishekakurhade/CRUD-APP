@@ -1,5 +1,44 @@
 ############################################
-# RDS Database Instance
+# RDS MySQL setup (subnet group + security group + instance)
+############################################
+
+############################################
+# DB Subnet Group (for RDS)
+############################################
+resource "aws_db_subnet_group" "database_subnet_group" {
+  name       = "rds-${var.project_name}-${var.environment}-database-subnet-group"
+  subnet_ids = aws_subnet.database_private_subnet[*].id
+
+  tags = {
+    Name = "${var.project_name}-${var.environment}-database-subnet-group"
+  }
+}
+
+############################################
+# Database Security Group (only from EKS pods)
+############################################
+resource "aws_security_group" "database_security_group" {
+  name        = "${var.project_name}-${var.environment}-database-sg"
+  description = "Allow database traffic from the EKS Fargate pods only"
+  vpc_id      = aws_vpc.custom_vpc.id
+
+  tags = {
+    Name = "${var.project_name}-${var.environment}-database-sg"
+    Tier = "database"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "database_allow_from_pods" {
+  security_group_id            = aws_security_group.database_security_group.id
+  description                  = "MySQL from EKS Fargate pods (cluster security group)"
+  referenced_security_group_id = aws_eks_cluster.eks_cluster.vpc_config[0].cluster_security_group_id
+  from_port                    = var.database_port
+  to_port                      = var.database_port
+  ip_protocol                  = "tcp"
+}
+
+############################################
+# RDS MySQL Database Instance (private database subnets)
 ############################################
 resource "aws_db_instance" "application_database" {
   identifier = var.database_identifier
