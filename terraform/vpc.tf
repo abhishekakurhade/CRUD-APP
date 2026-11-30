@@ -163,15 +163,3 @@ resource "aws_route_table_association" "database_private_association" {
   subnet_id      = aws_subnet.database_private_subnet[count.index].id
   route_table_id = aws_route_table.database_private_route_table.id
 }
-
-############################################
-# DB Subnet Group (for RDS)
-############################################
-resource "aws_db_subnet_group" "database_subnet_group" {
-  name       = "rds-${var.project_name}-${var.environment}-database-subnet-group"
-  subnet_ids = aws_subnet.database_private_subnet[*].id
-
-  tags = {
-    Name = "${var.project_name}-${var.environment}-database-subnet-group"
-  }
-}
