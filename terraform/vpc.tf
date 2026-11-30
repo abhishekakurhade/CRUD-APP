@@ -31,8 +31,7 @@ resource "aws_internet_gateway" "internet_gateway" {
 
 ############################################
 # Subnets (2 AZs x 3 tiers)
-# Subnet tags are set here only (no separate aws_ec2_tag resources)
-# so the AWS Load Balancer Controller can discover them.
+# Subnet tags are set here only so the AWS Load Balancer Controller can discover them.
 ############################################
 resource "aws_subnet" "frontend_public_subnet" {
   count = 2
