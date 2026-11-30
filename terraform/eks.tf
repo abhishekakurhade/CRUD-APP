@@ -9,10 +9,7 @@ resource "aws_iam_role" "eks_cluster_role" {
     Statement = [{
       Effect    = "Allow"
       Principal = { Service = "eks.amazonaws.com" }
-      Action = [
-        "sts:AssumeRole",
-        "sts:TagSession"
-      ]
+      Action    = "sts:AssumeRole"
     }]
   })
 
@@ -27,7 +24,7 @@ resource "aws_iam_role_policy_attachment" "eks_cluster_policy_attachment" {
 }
 
 ############################################
-# EKS Cluster (uses the custom VPC, subnets and security group)
+# EKS Cluster (custom VPC: public subnets for ALB, private app subnets for pods)
 ############################################
 resource "aws_eks_cluster" "eks_cluster" {
   name     = var.eks_cluster_name
@@ -35,24 +32,21 @@ resource "aws_eks_cluster" "eks_cluster" {
   version  = var.eks_kubernetes_version
 
   vpc_config {
-    # Public subnets (load balancers) + private backend subnets (nodes/pods)
     subnet_ids = concat(
       aws_subnet.frontend_public_subnet[*].id,
       aws_subnet.backend_private_subnet[*].id
     )
-
-    # Extra security group attached to the control-plane network interfaces
-    security_group_ids = [aws_security_group.backend_security_group.id]
 
     endpoint_private_access = true
     endpoint_public_access  = var.eks_endpoint_public_access
     public_access_cidrs     = var.eks_public_access_cidrs
   }
 
-  # Cluster creator automatically gets admin access
+  # Access is granted explicitly through access entries
+  # (eks_admin_principal_arns: your IAM user + your manually created Jenkins role)
   access_config {
     authentication_mode                         = "API_AND_CONFIG_MAP"
-    bootstrap_cluster_creator_admin_permissions = true
+    bootstrap_cluster_creator_admin_permissions = false
   }
 
   tags = {
@@ -65,152 +59,165 @@ resource "aws_eks_cluster" "eks_cluster" {
 }
 
 ############################################
-# Subnet tags so Kubernetes can create load balancers
+# Access entries - who can run kubectl (your IAM user/role, Jenkins role)
 ############################################
-resource "aws_ec2_tag" "frontend_public_subnet_cluster_tag" {
-  count = 2
+resource "aws_eks_access_entry" "admin" {
+  for_each = toset(var.eks_admin_principal_arns)
 
-  resource_id = aws_subnet.frontend_public_subnet[count.index].id
-  key         = "kubernetes.io/cluster/${var.eks_cluster_name}"
-  value       = "shared"
+  cluster_name  = aws_eks_cluster.eks_cluster.name
+  principal_arn = each.value
+  type          = "STANDARD"
 }
 
-resource "aws_ec2_tag" "frontend_public_subnet_elb_tag" {
-  count = 2
+resource "aws_eks_access_policy_association" "admin" {
+  for_each = toset(var.eks_admin_principal_arns)
 
-  resource_id = aws_subnet.frontend_public_subnet[count.index].id
-  key         = "kubernetes.io/role/elb"
-  value       = "1"
-}
+  cluster_name  = aws_eks_cluster.eks_cluster.name
+  principal_arn = each.value
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
 
-resource "aws_ec2_tag" "backend_private_subnet_cluster_tag" {
-  count = 2
+  access_scope {
+    type = "cluster"
+  }
 
-  resource_id = aws_subnet.backend_private_subnet[count.index].id
-  key         = "kubernetes.io/cluster/${var.eks_cluster_name}"
-  value       = "shared"
-}
-
-resource "aws_ec2_tag" "backend_private_subnet_internal_elb_tag" {
-  count = 2
-
-  resource_id = aws_subnet.backend_private_subnet[count.index].id
-  key         = "kubernetes.io/role/internal-elb"
-  value       = "1"
+  depends_on = [aws_eks_access_entry.admin]
 }
 
 ############################################
-# IAM Role - EKS Worker Nodes
+# IAM Role - Fargate Pod Execution (replaces the EC2 worker node role)
 ############################################
-resource "aws_iam_role" "eks_node_role" {
-  name = "${var.project_name}-${var.environment}-eks-node-role"
+resource "aws_iam_role" "eks_fargate_pod_role" {
+  name = "${var.project_name}-${var.environment}-eks-fargate-pod-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Service = "ec2.amazonaws.com" }
+      Principal = { Service = "eks-fargate-pods.amazonaws.com" }
       Action    = "sts:AssumeRole"
     }]
   })
 
   tags = {
-    Name = "${var.project_name}-${var.environment}-eks-node-role"
+    Name = "${var.project_name}-${var.environment}-eks-fargate-pod-role"
   }
 }
 
-resource "aws_iam_role_policy_attachment" "eks_worker_node_policy_attachment" {
-  role       = aws_iam_role.eks_node_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
-}
-
-resource "aws_iam_role_policy_attachment" "eks_ecr_read_only_policy_attachment" {
-  role       = aws_iam_role.eks_node_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
-}
-
-resource "aws_iam_role_policy_attachment" "eks_cni_policy_attachment" {
-  role       = aws_iam_role.eks_node_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
+# Lets Fargate pull images from ECR and write logs
+resource "aws_iam_role_policy_attachment" "eks_fargate_pod_execution_policy_attachment" {
+  role       = aws_iam_role.eks_fargate_pod_role.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSFargatePodExecutionRolePolicy"
 }
 
 ############################################
-# Launch Template for worker nodes
-# Nodes get the EKS cluster security group (control-plane communication)
-# AND the backend security group (so they can reach the RDS database).
+# EKS Fargate Profile (private app subnets)
+# kube-system is included so CoreDNS and the ALB controller can run (no EC2 nodes exist).
 ############################################
-resource "aws_launch_template" "eks_node_launch_template" {
-  name_prefix = "${var.project_name}-${var.environment}-eks-node-"
+resource "aws_eks_fargate_profile" "eks_fargate_profile" {
+  cluster_name           = aws_eks_cluster.eks_cluster.name
+  fargate_profile_name   = var.eks_fargate_profile_name
+  pod_execution_role_arn = aws_iam_role.eks_fargate_pod_role.arn
+  subnet_ids             = aws_subnet.backend_private_subnet[*].id
 
-  vpc_security_group_ids = [
-    aws_eks_cluster.eks_cluster.vpc_config[0].cluster_security_group_id,
-    aws_security_group.backend_security_group.id
-  ]
+  dynamic "selector" {
+    for_each = toset(var.eks_fargate_namespaces)
 
-  block_device_mappings {
-    device_name = "/dev/xvda"
-
-    ebs {
-      volume_size           = var.eks_node_disk_size
-      volume_type           = "gp3"
-      encrypted             = true
-      delete_on_termination = true
+    content {
+      namespace = selector.value
     }
-  }
-
-  metadata_options {
-    http_endpoint               = "enabled"
-    http_tokens                 = "required"
-    http_put_response_hop_limit = 2 # required so pods can reach instance metadata
-  }
-
-  tag_specifications {
-    resource_type = "instance"
-
-    tags = {
-      Name = "${var.project_name}-${var.environment}-eks-node"
-      Tier = "backend"
-    }
-  }
-}
-
-############################################
-# EKS Managed Node Group (private backend subnets)
-############################################
-resource "aws_eks_node_group" "eks_node_group" {
-  cluster_name    = aws_eks_cluster.eks_cluster.name
-  node_group_name = var.eks_node_group_name
-  node_role_arn   = aws_iam_role.eks_node_role.arn
-  subnet_ids      = aws_subnet.backend_private_subnet[*].id
-
-  instance_types = var.eks_node_instance_types
-  ami_type       = var.eks_node_ami_type
-  capacity_type  = var.eks_node_capacity_type
-
-  scaling_config {
-    desired_size = var.eks_node_desired_size
-    min_size     = var.eks_node_min_size
-    max_size     = var.eks_node_max_size
-  }
-
-  update_config {
-    max_unavailable = 1
-  }
-
-  launch_template {
-    id      = aws_launch_template.eks_node_launch_template.id
-    version = aws_launch_template.eks_node_launch_template.latest_version
   }
 
   tags = {
-    Name = "${var.project_name}-${var.environment}-eks-nodegroup"
+    Name = "${var.project_name}-${var.environment}-fargate-profile"
   }
 
   depends_on = [
-    aws_iam_role_policy_attachment.eks_worker_node_policy_attachment,
-    aws_iam_role_policy_attachment.eks_ecr_read_only_policy_attachment,
-    aws_iam_role_policy_attachment.eks_cni_policy_attachment,
+    aws_iam_role_policy_attachment.eks_fargate_pod_execution_policy_attachment,
     aws_route_table_association.backend_private_association,
     aws_nat_gateway.nat_gateway,
   ]
+}
+
+############################################
+# CoreDNS add-on forced to run on Fargate
+############################################
+resource "aws_eks_addon" "coredns" {
+  cluster_name = aws_eks_cluster.eks_cluster.name
+  addon_name   = "coredns"
+
+  configuration_values = jsonencode({
+    computeType = "Fargate"
+  })
+
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  depends_on = [aws_eks_fargate_profile.eks_fargate_profile]
+}
+
+############################################
+# OIDC provider (IAM Roles for Service Accounts)
+############################################
+data "tls_certificate" "eks_oidc" {
+  url = aws_eks_cluster.eks_cluster.identity[0].oidc[0].issuer
+}
+
+resource "aws_iam_openid_connect_provider" "eks_oidc" {
+  url             = aws_eks_cluster.eks_cluster.identity[0].oidc[0].issuer
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = [data.tls_certificate.eks_oidc.certificates[0].sha1_fingerprint]
+
+  tags = {
+    Name = "${var.project_name}-${var.environment}-eks-oidc"
+  }
+}
+
+############################################
+# IAM Role for the AWS Load Balancer Controller
+############################################
+data "http" "lbc_iam_policy" {
+  url = "https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/${var.lbc_version}/docs/install/iam_policy.json"
+}
+
+resource "aws_iam_policy" "lbc_policy" {
+  name   = "${var.project_name}-${var.environment}-lbc-policy"
+  policy = data.http.lbc_iam_policy.response_body
+}
+
+data "aws_iam_policy_document" "lbc_assume_role" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.eks_oidc.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_eks_cluster.eks_cluster.identity[0].oidc[0].issuer, "https://", "")}:sub"
+      values   = ["system:serviceaccount:kube-system:aws-load-balancer-controller"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_eks_cluster.eks_cluster.identity[0].oidc[0].issuer, "https://", "")}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "lbc_role" {
+  name               = "${var.project_name}-${var.environment}-lbc-role"
+  assume_role_policy = data.aws_iam_policy_document.lbc_assume_role.json
+
+  tags = {
+    Name = "${var.project_name}-${var.environment}-lbc-role"
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "lbc_policy_attachment" {
+  role       = aws_iam_role.lbc_role.name
+  policy_arn = aws_iam_policy.lbc_policy.arn
 }
