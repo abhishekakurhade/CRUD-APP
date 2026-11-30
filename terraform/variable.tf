@@ -16,6 +16,9 @@ variable "environment" {
   default     = "dev"
 }
 
+############################################
+# Network
+############################################
 variable "vpc_cidr" {
   description = "CIDR block for the custom VPC"
   type        = string
@@ -23,13 +26,13 @@ variable "vpc_cidr" {
 }
 
 variable "frontend_public_subnet_cidrs" {
-  description = "CIDR blocks for public frontend subnets (one per AZ)"
+  description = "CIDR blocks for public subnets (one per AZ): ALB and NAT Gateway"
   type        = list(string)
   default     = ["10.0.1.0/24", "10.0.2.0/24"]
 }
 
 variable "backend_private_subnet_cidrs" {
-  description = "CIDR blocks for private backend subnets (one per AZ)"
+  description = "CIDR blocks for private app subnets (one per AZ): EKS Fargate pods"
   type        = list(string)
   default     = ["10.0.11.0/24", "10.0.12.0/24"]
 }
@@ -40,26 +43,20 @@ variable "database_private_subnet_cidrs" {
   default     = ["10.0.21.0/24", "10.0.22.0/24"]
 }
 
-variable "enable_database_nat_access" {
-  description = "Give database subnets outbound internet via NAT (e.g. for patching). Keep false for fully isolated databases."
-  type        = bool
-  default     = false
-}
-
 variable "backend_port" {
-  description = "Port the backend application listens on"
+  description = "Port the Java backend container listens on"
   type        = number
   default     = 8080
 }
 
 variable "database_port" {
-  description = "Port the database listens on (3306 MariaDB/MySQL, 5432 PostgreSQL)"
+  description = "Port the database listens on (3306 for MySQL)"
   type        = number
   default     = 3306
 }
 
 ############################################
-# RDS Database
+# RDS MySQL Database
 ############################################
 variable "database_identifier" {
   description = "DB instance identifier"
@@ -68,15 +65,15 @@ variable "database_identifier" {
 }
 
 variable "database_engine" {
-  description = "Database engine (mariadb, mysql or postgres)"
+  description = "Database engine"
   type        = string
-  default     = "mariadb"
+  default     = "mysql"
 }
 
 variable "database_engine_version" {
-  description = "Database engine version (MariaDB 10.11 by default)"
+  description = "Database engine version (MySQL 8.0 by default)"
   type        = string
-  default     = "10.11"
+  default     = "8.0"
 }
 
 variable "database_instance_class" {
@@ -104,7 +101,7 @@ variable "database_allocated_storage" {
 }
 
 variable "database_max_allocated_storage" {
-  description = "Maximum storage in GB for autoscaling"
+  description = "Maximum storage in GB for autoscaling (0 = disabled)"
   type        = number
   default     = 0
 }
@@ -134,7 +131,7 @@ variable "database_skip_final_snapshot" {
 }
 
 ############################################
-# EKS Cluster
+# EKS Cluster (Fargate)
 ############################################
 variable "eks_cluster_name" {
   description = "Name of the EKS cluster"
@@ -155,55 +152,40 @@ variable "eks_endpoint_public_access" {
 }
 
 variable "eks_public_access_cidrs" {
-  description = "CIDR blocks allowed to reach the public API endpoint (restrict to your IP in production)"
+  description = "CIDR blocks allowed to reach the public API endpoint (restrict to your IP and your Jenkins server IP in production)"
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }
 
-variable "eks_node_group_name" {
-  description = "Name of the EKS managed node group"
-  type        = string
-  default     = "cluster-nodegroup"
-}
-
-variable "eks_node_instance_types" {
-  description = "Instance types for worker nodes"
+variable "eks_admin_principal_arns" {
+  description = "IAM user/role ARNs that get cluster-admin access for kubectl (your IAM user AND your manually created Jenkins role)"
   type        = list(string)
-  default     = ["c7i-flex.large"]
+  default     = []
 }
 
-variable "eks_node_ami_type" {
-  description = "AMI type for worker nodes"
+variable "eks_fargate_profile_name" {
+  description = "Name of the EKS Fargate profile"
   type        = string
-  default     = "AL2023_x86_64_STANDARD"
+  default     = "fargate-profile"
 }
 
-variable "eks_node_capacity_type" {
-  description = "ON_DEMAND or SPOT"
+variable "eks_fargate_namespaces" {
+  description = "Kubernetes namespaces whose pods run on Fargate (kube-system is needed for CoreDNS and the ALB controller)"
+  type        = list(string)
+  default     = ["default", "kube-system"]
+}
+
+variable "lbc_version" {
+  description = "AWS Load Balancer Controller release tag used to download its IAM policy (keep in sync with the Helm chart you install)"
   type        = string
-  default     = "ON_DEMAND"
+  default     = "v2.7.2"
 }
 
-variable "eks_node_desired_size" {
-  description = "Desired number of worker nodes"
-  type        = number
-  default     = 2
-}
-
-variable "eks_node_min_size" {
-  description = "Minimum number of worker nodes"
-  type        = number
-  default     = 1
-}
-
-variable "eks_node_max_size" {
-  description = "Maximum number of worker nodes"
-  type        = number
-  default     = 3
-}
-
-variable "eks_node_disk_size" {
-  description = "Root disk size (GB) of each worker node"
-  type        = number
-  default     = 20
+############################################
+# React frontend (S3 + CloudFront)
+############################################
+variable "cloudfront_price_class" {
+  description = "CloudFront price class (PriceClass_100, PriceClass_200 or PriceClass_All). PriceClass_200 includes India."
+  type        = string
+  default     = "PriceClass_200"
 }
