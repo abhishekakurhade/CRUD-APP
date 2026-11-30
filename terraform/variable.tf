@@ -180,12 +180,3 @@ variable "lbc_version" {
   type        = string
   default     = "v2.7.2"
 }
-
-############################################
-# React frontend (S3 + CloudFront)
-############################################
-variable "cloudfront_price_class" {
-  description = "CloudFront price class (PriceClass_100, PriceClass_200 or PriceClass_All). PriceClass_200 includes India."
-  type        = string
-  default     = "PriceClass_200"
-}
