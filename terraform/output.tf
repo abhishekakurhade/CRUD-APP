@@ -103,16 +103,6 @@ output "frontend_bucket_name" {
   value       = aws_s3_bucket.frontend_bucket.bucket
 }
 
-output "cloudfront_distribution_id" {
-  description = "Distribution ID used for cache invalidation"
-  value       = aws_cloudfront_distribution.frontend_distribution.id
-}
-
-output "cloudfront_domain_name" {
-  description = "Public URL of the React frontend"
-  value       = "https://${aws_cloudfront_distribution.frontend_distribution.domain_name}"
-}
-
 ############################################
 # ECR
 ############################################
