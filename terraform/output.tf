@@ -1,147 +1,122 @@
+############################################
+# Network
+############################################
 output "vpc_id" {
   description = "ID of the custom VPC"
   value       = aws_vpc.custom_vpc.id
 }
 
-output "vpc_cidr_block" {
-  description = "CIDR block of the custom VPC"
-  value       = aws_vpc.custom_vpc.cidr_block
-}
-
-output "availability_zones" {
-  description = "Availability zones used"
-  value       = aws_subnet.frontend_public_subnet[*].availability_zone
-}
-
-output "internet_gateway_id" {
-  description = "ID of the internet gateway"
-  value       = aws_internet_gateway.internet_gateway.id
-}
-
-output "nat_gateway_ids" {
-  description = "IDs of the NAT gateways (one per AZ)"
-  value       = aws_nat_gateway.nat_gateway[*].id
-}
-
-output "nat_gateway_public_ips" {
-  description = "Public IPs of the NAT gateways"
-  value       = aws_eip.nat_gateway_eip[*].public_ip
-}
-
-output "frontend_public_subnet_ids" {
-  description = "Public subnet IDs for the frontend tier"
+output "public_subnet_ids" {
+  description = "Public subnet IDs (ALB, NAT Gateway, and where you can launch Jenkins manually)"
   value       = aws_subnet.frontend_public_subnet[*].id
 }
 
 output "backend_private_subnet_ids" {
-  description = "Private subnet IDs for the backend tier"
+  description = "Private app subnet IDs (EKS Fargate pods)"
   value       = aws_subnet.backend_private_subnet[*].id
 }
 
 output "database_private_subnet_ids" {
-  description = "Private subnet IDs for the database tier"
+  description = "Private database subnet IDs"
   value       = aws_subnet.database_private_subnet[*].id
 }
 
-output "frontend_public_route_table_id" {
-  description = "Route table ID for public frontend subnets"
-  value       = aws_route_table.frontend_public_route_table.id
+output "nat_gateway_public_ip" {
+  description = "Public IP used by private subnets for outbound traffic"
+  value       = aws_eip.nat_gateway_eip.public_ip
 }
 
-output "backend_private_route_table_ids" {
-  description = "Route table IDs for private backend subnets"
-  value       = aws_route_table.backend_private_route_table[*].id
-}
-
-output "database_private_route_table_ids" {
-  description = "Route table IDs for private database subnets"
-  value       = aws_route_table.database_private_route_table[*].id
-}
-
-output "database_subnet_group_name" {
-  description = "DB subnet group name to use with RDS"
-  value       = aws_db_subnet_group.database_subnet_group.name
-}
-
-output "frontend_security_group_id" {
-  description = "Security group ID for the frontend tier"
-  value       = aws_security_group.frontend_security_group.id
-}
-
-output "backend_security_group_id" {
-  description = "Security group ID for the backend tier"
-  value       = aws_security_group.backend_security_group.id
+############################################
+# Security groups
+############################################
+output "alb_security_group_id" {
+  description = "Use in the Ingress annotation alb.ingress.kubernetes.io/security-groups"
+  value       = aws_security_group.alb_security_group.id
 }
 
 output "database_security_group_id" {
-  description = "Security group ID for the database tier"
+  description = "Security group attached to RDS"
   value       = aws_security_group.database_security_group.id
-}
-
-output "database_endpoint" {
-  description = "Connection endpoint of the RDS instance"
-  value       = aws_db_instance.application_database.endpoint
-}
-
-output "database_address" {
-  description = "Hostname of the RDS instance"
-  value       = aws_db_instance.application_database.address
-}
-
-output "database_port" {
-  description = "Port of the RDS instance"
-  value       = aws_db_instance.application_database.port
-}
-
-output "database_name" {
-  description = "Name of the initial database"
-  value       = aws_db_instance.application_database.db_name
-}
-
-output "database_master_user_secret_arn" {
-  description = "ARN of the Secrets Manager secret holding the master password"
-  value       = aws_db_instance.application_database.master_user_secret[0].secret_arn
 }
 
 ############################################
 # EKS
 ############################################
 output "eks_cluster_name" {
-  description = "Name of the EKS cluster"
+  description = "EKS cluster name"
   value       = aws_eks_cluster.eks_cluster.name
 }
 
-output "eks_cluster_arn" {
-  description = "ARN of the EKS cluster"
-  value       = aws_eks_cluster.eks_cluster.arn
-}
-
 output "eks_cluster_endpoint" {
-  description = "Kubernetes API server endpoint"
+  description = "Kubernetes API endpoint"
   value       = aws_eks_cluster.eks_cluster.endpoint
 }
 
-output "eks_cluster_version" {
-  description = "Kubernetes version of the cluster"
-  value       = aws_eks_cluster.eks_cluster.version
-}
-
 output "eks_cluster_security_group_id" {
-  description = "Security group created by EKS for the cluster"
+  description = "Cluster security group used by Fargate pods"
   value       = aws_eks_cluster.eks_cluster.vpc_config[0].cluster_security_group_id
 }
 
-output "eks_node_group_name" {
-  description = "Name of the EKS node group"
-  value       = aws_eks_node_group.eks_node_group.node_group_name
+output "eks_oidc_provider_arn" {
+  description = "OIDC provider ARN (IRSA)"
+  value       = aws_iam_openid_connect_provider.eks_oidc.arn
 }
 
-output "eks_node_role_arn" {
-  description = "IAM role ARN used by worker nodes"
-  value       = aws_iam_role.eks_node_role.arn
+output "lbc_role_arn" {
+  description = "IAM role ARN to annotate on the aws-load-balancer-controller service account"
+  value       = aws_iam_role.lbc_role.arn
 }
 
-output "eks_kubeconfig_command" {
+output "kubeconfig_command" {
   description = "Command to configure kubectl for this cluster"
   value       = "aws eks update-kubeconfig --region ${var.aws_region} --name ${aws_eks_cluster.eks_cluster.name}"
+}
+
+############################################
+# Database
+############################################
+output "database_endpoint" {
+  description = "RDS endpoint (host:port)"
+  value       = aws_db_instance.application_database.endpoint
+}
+
+output "database_address" {
+  description = "RDS hostname only"
+  value       = aws_db_instance.application_database.address
+}
+
+output "database_name" {
+  description = "Initial database name"
+  value       = aws_db_instance.application_database.db_name
+}
+
+output "database_master_secret_arn" {
+  description = "Secrets Manager ARN holding the auto-generated master password"
+  value       = aws_db_instance.application_database.master_user_secret[0].secret_arn
+}
+
+############################################
+# Frontend
+############################################
+output "frontend_bucket_name" {
+  description = "S3 bucket for the React build (aws s3 sync build/ s3://<bucket>)"
+  value       = aws_s3_bucket.frontend_bucket.bucket
+}
+
+output "cloudfront_distribution_id" {
+  description = "Distribution ID used for cache invalidation"
+  value       = aws_cloudfront_distribution.frontend_distribution.id
+}
+
+output "cloudfront_domain_name" {
+  description = "Public URL of the React frontend"
+  value       = "https://${aws_cloudfront_distribution.frontend_distribution.domain_name}"
+}
+
+############################################
+# ECR
+############################################
+output "ecr_repository_url" {
+  description = "ECR repository URL for the Java backend image"
+  value       = aws_ecr_repository.backend_repository.repository_url
 }
