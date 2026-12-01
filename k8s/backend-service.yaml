@@ -3,8 +3,10 @@ kind: Service
 metadata:
   name: backend-svc
   namespace: easycrud
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: backend
   ports:
