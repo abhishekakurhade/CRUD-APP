@@ -17,20 +17,20 @@ spec:
     spec:
       containers:
         - name: backend
-          image: abhishekakurhade/crud-backend:IMAGE_TAG
+          image: 168066366249.dkr.ecr.ap-south-1.amazonaws.com/3-tier-webapp-dev-backend:IMAGE_TAG
           ports:
             - containerPort: 8080
-          env:
-            - name: SPRING_DATASOURCE_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: backend-db-secret
-                  key: DB_USERNAME
-            - name: SPRING_DATASOURCE_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: backend-db-secret
-                  key: DB_PASSWORD
+          # env:
+          #   - name: SPRING_DATASOURCE_USERNAME
+          #     valueFrom:
+          #       secretKeyRef:
+          #         name: backend-db-secret
+          #         key: DB_USERNAME
+          #   - name: SPRING_DATASOURCE_PASSWORD
+          #     valueFrom:
+          #       secretKeyRef:
+          #         name: backend-db-secret
+          #         key: DB_PASSWORD
           resources:
             requests:
               cpu: "500m"
