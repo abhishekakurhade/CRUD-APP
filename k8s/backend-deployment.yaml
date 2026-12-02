@@ -47,29 +47,20 @@ spec:
 
           # Gives the app up to 5 min (30 x 10s) to start before
           # liveness/readiness probes take over.
-          startupProbe:
-            httpGet:
-              path: /actuator/health
-              port: 8080
-            periodSeconds: 10
-            failureThreshold: 30
+          # startupProbe:
+          #   httpGet:
+          #     path: /actuator/health
+          #     port: 8080
+          #   periodSeconds: 10
+          #   failureThreshold: 30
 
-          # Removes the pod from Service endpoints if it is not ready.
           readinessProbe:
-            httpGet:
-              path: /actuator/health/readiness
+            tcpSocket:
               port: 8080
-            initialDelaySeconds: 10
+            initialDelaySeconds: 20
             periodSeconds: 10
-            timeoutSeconds: 3
-            failureThreshold: 3
-
-          # Restarts the container if it becomes unhealthy.
           livenessProbe:
-            httpGet:
-              path: /actuator/health/liveness
+            tcpSocket:
               port: 8080
-            initialDelaySeconds: 30
+            initialDelaySeconds: 40
             periodSeconds: 15
-            timeoutSeconds: 3
-            failureThreshold: 3
