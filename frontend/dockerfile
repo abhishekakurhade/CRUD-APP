@@ -1,9 +1,11 @@
-FROM node:24-alpine
-COPY . /opt/
-WORKDIR /opt
-RUN npm install && npm run build
-RUN apk update && apk add apache2
-RUN rm -rf /var/www/localhost/htdocs/*
-RUN cp -rf dist/* /var/www/localhost/htdocs
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
 ENTRYPOINT ["httpd","-D","FOREGROUND"]
