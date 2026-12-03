@@ -72,6 +72,8 @@ spec:
               value: "my-cluster"
             - name: DD_TAGS
               value: "env:dev service:backend"
+            - name: DD_ORCHESTRATOR_EXPLORER_ENABLED
+              value: "false"
             - name: DD_KUBERNETES_KUBELET_NODENAME
               valueFrom:
                 fieldRef:
