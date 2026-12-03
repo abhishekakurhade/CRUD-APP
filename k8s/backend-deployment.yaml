@@ -6,8 +6,7 @@ metadata:
   labels:
     app: backend
 spec:
-  # replicas is intentionally omitted: the HPA controls scaling.
-  # (If you keep it, every `kubectl apply` resets the count.)
+  # replicas omitted: the HPA controls scaling
   selector:
     matchLabels:
       app: backend
@@ -21,6 +20,7 @@ spec:
       labels:
         app: backend
     spec:
+      serviceAccountName: datadog-agent   # needed so the sidecar can read kubelet metrics
       containers:
         - name: backend
           image: 168066366249.dkr.ecr.ap-south-1.amazonaws.com/3-tier-webapp-dev-backend:IMAGE_TAG
@@ -44,16 +44,6 @@ spec:
             limits:
               cpu: "500m"
               memory: "1024Mi"
-
-          # Gives the app up to 5 min (30 x 10s) to start before
-          # liveness/readiness probes take over.
-          # startupProbe:
-          #   httpGet:
-          #     path: /actuator/health
-          #     port: 8080
-          #   periodSeconds: 10
-          #   failureThreshold: 30
-
           readinessProbe:
             tcpSocket:
               port: 8080
@@ -64,3 +54,33 @@ spec:
               port: 8080
             initialDelaySeconds: 40
             periodSeconds: 15
+
+        # ---- Datadog sidecar (EKS Fargate) ----
+        - name: datadog-agent
+          image: gcr.io/datadoghq/agent:7
+          env:
+            - name: DD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: datadog-secret
+                  key: api-key
+            - name: DD_SITE
+              value: "us5.datadoghq.com"
+            - name: DD_EKS_FARGATE
+              value: "true"
+            - name: DD_CLUSTER_NAME
+              value: "my-cluster"
+            - name: DD_TAGS
+              value: "env:dev service:backend"
+            - name: DD_KUBERNETES_KUBELET_NODENAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: spec.nodeName
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
