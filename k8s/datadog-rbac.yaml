@@ -10,15 +10,18 @@ metadata:
   name: datadog-agent-fargate
 rules:
   - apiGroups: [""]
-    resources:
-      - nodes/metrics
-      - nodes/spec
-      - nodes/stats
-      - nodes/proxy
-      - nodes/pods
-      - nodes/healthz
+    resources: [nodes, namespaces, endpoints, pods, services, events, componentstatuses]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: [nodes/metrics, nodes/spec, nodes/stats, nodes/proxy, nodes/pods, nodes/healthz]
     verbs: ["get"]
-  - nonResourceURLs: ["/metrics", "/metrics/slis"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["/version", "/healthz", "/metrics", "/metrics/slis"]
     verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
