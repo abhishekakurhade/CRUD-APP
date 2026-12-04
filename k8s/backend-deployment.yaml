@@ -21,9 +21,18 @@ spec:
         app: backend
     spec:
       serviceAccountName: datadog-agent   # needed so the sidecar can read kubelet metrics
+      volumes:
+        - name: app-logs
+          emptyDir: {}
       containers:
         - name: backend
           image: 168066366249.dkr.ecr.ap-south-1.amazonaws.com/3-tier-webapp-dev-backend:IMAGE_TAG
+          volumeMounts:
+            - name: app-logs
+              mountPath: /var/log/app
+            - name: dd-logs-conf
+                configMap:
+                  name: datadog-logs-conf
           ports:
             - containerPort: 8080
           env:
@@ -58,6 +67,12 @@ spec:
         # ---- Datadog sidecar (EKS Fargate) ----
         - name: datadog-agent
           image: gcr.io/datadoghq/agent:7
+          volumeMounts:
+            - name: app-logs
+              mountPath: /var/log/app
+              readOnly: true
+            - name: dd-logs-conf
+              mountPath: /conf.d/backend.d
           env:
             - name: DD_API_KEY
               valueFrom:
@@ -66,6 +81,10 @@ spec:
                   key: api-key
             - name: DD_SITE
               value: "us5.datadoghq.com"
+            - name: DD_LOGS_ENABLED
+              value: "true"
+            - name: DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL
+              value: "false"
             - name: DD_EKS_FARGATE
               value: "true"
             - name: DD_CLUSTER_NAME
